@@ -1,0 +1,35 @@
+name: FastAPI public snapshot
+
+'on': workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Acquire and replay
+        shell: bash
+        run: |
+          output="$RUNNER_TEMP/fastapi-acquisition"
+          python3 -B scan.py --output "$output"
+          for snapshot in "$output"/*/snapshot.json; do
+            python3 -B scan.py --replay "$snapshot" > "$output/replay.json"
+            cmp "$output/replay.json" "${snapshot%/*}/report.json"
+          done
+      - name: Upload acquisition evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fastapi-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/fastapi-acquisition/*/snapshot.json
+            ${{ runner.temp }}/fastapi-acquisition/*/report.json
+            ${{ runner.temp }}/fastapi-acquisition/*/report.md
+          if-no-files-found: error
+          retention-days: 7

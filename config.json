@@ -1,0 +1,12 @@
+{
+  "repository": "fastapi/fastapi",
+  "api_version": "2022-11-28",
+  "bug_labels": ["bug"],
+  "help_labels": ["help wanted", "good first issue"],
+  "blocked_labels": ["blocked"],
+  "weights": {
+    "bug_label": 5,
+    "help_label": 3,
+    "reproduction_details": 2
+  }
+}
