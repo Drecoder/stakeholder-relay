@@ -1,4 +1,4 @@
-name: FastAPI public snapshot
+name: OSS public snapshot
 
 'on': workflow_dispatch
 
@@ -7,6 +7,10 @@ permissions:
 
 jobs:
   acquire:
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [fastapi, duckdb]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -16,9 +20,13 @@ jobs:
       - name: Acquire and replay
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PROJECT: ${{ matrix.project }}
         shell: bash
         run: |
-          output="$RUNNER_TEMP/fastapi-acquisition"
+          output="$RUNNER_TEMP/oss-acquisition"
+          if [[ "$PROJECT" == duckdb ]]; then
+            cp projects/duckdb.json config.json
+          fi
           python3 -B scan.py --output "$output"
           for snapshot in "$output"/*/snapshot.json; do
             python3 -B scan.py --replay "$snapshot" > "$output/replay.json"
@@ -28,10 +36,10 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: fastapi-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ matrix.project }}-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            ${{ runner.temp }}/fastapi-acquisition/*/snapshot.json
-            ${{ runner.temp }}/fastapi-acquisition/*/report.json
-            ${{ runner.temp }}/fastapi-acquisition/*/report.md
+            ${{ runner.temp }}/oss-acquisition/*/snapshot.json
+            ${{ runner.temp }}/oss-acquisition/*/report.json
+            ${{ runner.temp }}/oss-acquisition/*/report.md
           if-no-files-found: error
           retention-days: 7
