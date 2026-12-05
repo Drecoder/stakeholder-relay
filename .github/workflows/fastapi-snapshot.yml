@@ -1,45 +1,136 @@
 name: OSS public snapshot
 
-'on': workflow_dispatch
+'on':
+  workflow_dispatch:
+    inputs:
+      repositories:
+        description: Public owner/repository slugs only, separated by whitespace
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 jobs:
   acquire:
-    strategy:
-      fail-fast: false
-      matrix:
-        project: [fastapi, duckdb]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Acquire and replay
+      - name: Acquire approved sources and report coverage
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          PROJECT: ${{ matrix.project }}
+          REQUESTED_REPOSITORIES: ${{ inputs.repositories }}
         shell: bash
         run: |
-          output="$RUNNER_TEMP/oss-acquisition"
-          if [[ "$PROJECT" == duckdb ]]; then
-            cp projects/duckdb.json config.json
-          fi
-          python3 -B scan.py --output "$output"
-          for snapshot in "$output"/*/snapshot.json; do
-            python3 -B scan.py --replay "$snapshot" > "$output/replay.json"
-            cmp "$output/replay.json" "${snapshot%/*}/report.json"
-          done
-      - name: Upload acquisition evidence
+          python3 -B - <<'PY'
+          import concurrent.futures
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import shutil
+          import subprocess
+          import sys
+          import tempfile
+
+          output = Path(os.environ["RUNNER_TEMP"]) / "oss-acquisition"
+          output.mkdir()
+          configs = {}
+          for path in [Path("config.json"), *sorted(Path("projects").glob("*.json"))]:
+              repository = json.loads(path.read_text(encoding="utf-8"))["repository"]
+              if repository in configs:
+                  raise SystemExit(f"Duplicate acquisition configuration: {repository}")
+              configs[repository] = path
+
+          requested = os.environ["REQUESTED_REPOSITORIES"].split()
+          repositories = requested or list(configs)
+          if len(set(repositories)) != len(repositories) or any(
+              not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo)
+              or any(part in {".", ".."} for part in repo.split("/"))
+              for repo in repositories
+          ):
+              raise SystemExit("Enter distinct public repositories as owner/repository slugs.")
+
+          def acquire(repository):
+              config = configs.get(repository)
+              if config is None:
+                  return {
+                      "repository": repository,
+                      "status": "reporting-only",
+                      "reason": "No approved acquisition configuration in this revision",
+                      "evidence": {},
+                  }
+
+              project_output = output / repository
+              project_output.mkdir(parents=True)
+              with tempfile.TemporaryDirectory() as directory:
+                  workspace = Path(directory)
+                  scanner = workspace / "scan.py"
+                  shutil.copyfile("scan.py", scanner)
+                  shutil.copyfile(config, workspace / "config.json")
+                  run = subprocess.run(
+                      [sys.executable, "-B", str(scanner), "--output", str(project_output)],
+                      cwd=workspace, capture_output=True, timeout=480,
+                  )
+                  (project_output / "scanner.log").write_bytes(run.stdout + run.stderr)
+                  observed = sorted(project_output.glob("*/snapshot.json"))
+                  if not observed:
+                      raise RuntimeError(f"No snapshot produced (scanner exit {run.returncode})")
+                  snapshot = observed[-1]
+                  report = snapshot.with_name("report.json")
+                  replay = subprocess.run(
+                      [sys.executable, "-B", str(scanner), "--replay", str(snapshot)],
+                      cwd=workspace, capture_output=True, timeout=30,
+                  )
+                  (project_output / "replay.json").write_bytes(replay.stdout)
+                  evidence = {
+                      str(path.relative_to(output)): hashlib.sha256(path.read_bytes()).hexdigest()
+                      for path in (snapshot, report, snapshot.with_name("report.md"))
+                  }
+                  if replay.returncode or replay.stdout != report.read_bytes():
+                      return {"repository": repository, "status": "incomplete",
+                              "reason": "Snapshot replay did not match report.json", "evidence": evidence}
+                  if run.returncode:
+                      return {"repository": repository, "status": "incomplete",
+                              "reason": f"Scanner exited {run.returncode}; see report.json", "evidence": evidence}
+                  return {"repository": repository, "status": "complete",
+                          "reason": "Snapshot replay matched report.json", "evidence": evidence}
+
+          with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+              futures = [pool.submit(acquire, repository) for repository in repositories]
+              results = []
+              for repository, future in zip(repositories, futures):
+                  try:
+                      results.append(future.result())
+                  except Exception as error:
+                      results.append({"repository": repository, "status": "incomplete",
+                                      "reason": str(error), "evidence": {}})
+
+          manifest = {
+              "workflow_sha": os.environ["GITHUB_SHA"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "scope": "dispatch input" if requested else "configured acquisition only",
+              "projects": results,
+          }
+          (output / "coverage.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              print("## OSS public snapshot", file=summary)
+              print(f"Scope: {manifest['scope']}", file=summary)
+              for project in results:
+                  print(f"- `{project['repository']}`: {project['status']}", file=summary)
+          if any(project["status"] == "incomplete" for project in results):
+              raise SystemExit(1)
+          PY
+      - name: Upload acquisition and coverage evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ matrix.project }}-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/oss-acquisition/*/snapshot.json
-            ${{ runner.temp }}/oss-acquisition/*/report.json
-            ${{ runner.temp }}/oss-acquisition/*/report.md
+          name: oss-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/oss-acquisition/
           if-no-files-found: error
           retention-days: 7
