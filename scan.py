@@ -15,6 +15,7 @@ VERSION = "1.0.0"
 DIRECTORY = Path(__file__).resolve().parent
 CONFIG = json.loads((DIRECTORY / "config.json").read_text(encoding="utf-8"))
 REPO = CONFIG["repository"]
+METADATA_ONLY = CONFIG.get("mode") == "metadata"
 API = "https://api.github.com"
 ISSUES = f"/repos/{REPO}/issues?state=open&per_page=100"
 PULLS = f"/repos/{REPO}/pulls?state=open&per_page=100"
@@ -30,7 +31,7 @@ FIX_REFERENCE = re.compile(
 )
 
 
-def pages(path, token):
+def pages(path, token, *, first_page_only=False):
     headers = {"Accept": "application/vnd.github+json",
                "X-GitHub-Api-Version": CONFIG["api_version"],
                "User-Agent": "fastapi-contribution-scanner"}
@@ -47,6 +48,8 @@ def pages(path, token):
             if not isinstance(data, list):
                 raise TypeError("expected a paginated list")
             yield from data
+            if first_page_only:
+                return
             match = re.search(r'<([^>]+)>;\s*rel="next"', response.headers.get("Link", ""))
             url = match.group(1) if match else None
 
@@ -96,14 +99,31 @@ def capture(token):
 
     def read(path, target):
         try:
-            target.extend(pages(path, token))
+            rows = pages(path, token, first_page_only=METADATA_ONLY)
+            if METADATA_ONLY:
+                for row in rows:
+                    if path == ISSUES and "pull_request" in row:
+                        continue
+                    target.append({
+                        "number": row["number"],
+                        "url": f"https://github.com/{REPO}/"
+                               f"{'issues' if path == ISSUES else 'pull'}/{row['number']}",
+                        "title": row["title"],
+                        "updated_at": row["updated_at"],
+                        "labels": labels(row),
+                    })
+            else:
+                target.extend(rows)
             return True
-        except (URLError, OSError, HTTPException, TypeError, ValueError) as exc:
+        except (URLError, OSError, HTTPException, TypeError, ValueError, KeyError) as exc:
             snapshot["errors"].append({"query": path, "error": str(exc)})
             return False
 
     snapshot["issues_complete"] = read(ISSUES, snapshot["issues"])
     snapshot["pulls_complete"] = read(PULLS, snapshot["pulls"])
+    if METADATA_ONLY:
+        snapshot["mode"] = "metadata"
+        return snapshot
     issues = {issue["number"]: issue for issue in snapshot["issues"]
               if "pull_request" not in issue}
     for number, issue in sorted(issues.items()):
@@ -162,6 +182,16 @@ def report(snapshot, previous):
     if snapshot["schema_version"] != 1 or snapshot["repository"] != REPO:
         raise ValueError("unsupported snapshot")
     complete = not snapshot["errors"] and snapshot["issues_complete"] and snapshot["pulls_complete"]
+    if METADATA_ONLY:
+        if snapshot.get("mode") != "metadata":
+            raise ValueError("expected a metadata snapshot")
+        return {
+            "schema_version": 1, "scanner_version": VERSION, "configuration": CONFIG,
+            "queries": [ISSUES, PULLS], "scope": "first page per endpoint (up to 100)",
+            "retrieved_at": snapshot["retrieved_at"], "status": "complete" if complete else "incomplete",
+            "issues": snapshot["issues"], "pulls": snapshot["pulls"],
+            "candidates": [], "changes": None, "errors": snapshot["errors"],
+        }
     records = rank(snapshot)
     candidates = [record for record in records if not record["exclusions"]]
     if complete and previous is not None:
@@ -187,6 +217,15 @@ def report(snapshot, previous):
 
 
 def markdown(result):
+    if METADATA_ONLY:
+        return (
+            f"# {REPO} public issue and pull request metadata\n\n"
+            f"Status: **{result['status']}** · Retrieved {result['retrieved_at']}\n\n"
+            f"Scope: {result['scope']}.\n\n"
+            f"Captured {len(result['issues'])} issues and {len(result['pulls'])} pull requests.\n\n"
+            "See report.json for sampled records and errors. Ranking and fixing-PR validation "
+            "are outside this scan scope.\n"
+        )
     output = ["# FastAPI contribution shortlist", "",
               f"Status: **{result['status']}** · Retrieved {result['retrieved_at']}", "",
               f"{len(result['candidates'])} candidates · {len(result['exclusions'])} excluded.", "",

@@ -1,0 +1,5 @@
+{
+  "repository": "argoproj/argo-cd",
+  "api_version": "2022-11-28",
+  "mode": "metadata"
+}

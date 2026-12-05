@@ -1,0 +1,5 @@
+{
+  "repository": "open-telemetry/opentelemetry-collector",
+  "api_version": "2022-11-28",
+  "mode": "metadata"
+}

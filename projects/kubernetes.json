@@ -1,0 +1,5 @@
+{
+  "repository": "kubernetes/kubernetes",
+  "api_version": "2022-11-28",
+  "mode": "metadata"
+}

@@ -40,14 +40,21 @@ jobs:
           output = Path(os.environ["RUNNER_TEMP"]) / "oss-acquisition"
           output.mkdir()
           configs = {}
+          ranked_repositories = []
           for path in [Path("config.json"), *sorted(Path("projects").glob("*.json"))]:
-              repository = json.loads(path.read_text(encoding="utf-8"))["repository"]
+              configuration = json.loads(path.read_text(encoding="utf-8"))
+              repository = configuration["repository"]
               if repository in configs:
                   raise SystemExit(f"Duplicate acquisition configuration: {repository}")
-              configs[repository] = path
+              mode = configuration.get("mode", "ranked")
+              if mode not in {"ranked", "metadata"}:
+                  raise SystemExit(f"Invalid acquisition mode: {repository}")
+              configs[repository] = (path, mode)
+              if mode == "ranked":
+                  ranked_repositories.append(repository)
 
           requested = os.environ["REQUESTED_REPOSITORIES"].split()
-          repositories = requested or list(configs)
+          repositories = requested or ranked_repositories
           if len(set(repositories)) != len(repositories) or any(
               not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo)
               or any(part in {".", ".."} for part in repo.split("/"))
@@ -56,8 +63,7 @@ jobs:
               raise SystemExit("Enter distinct public repositories as owner/repository slugs.")
 
           def acquire(repository):
-              config = configs.get(repository)
-              if config is None:
+              if repository not in configs:
                   return {
                       "repository": repository,
                       "status": "reporting-only",
@@ -65,6 +71,7 @@ jobs:
                       "evidence": {},
                   }
 
+              config, mode = configs[repository]
               project_output = output / repository
               project_output.mkdir(parents=True)
               with tempfile.TemporaryDirectory() as directory:
@@ -97,7 +104,7 @@ jobs:
                   if run.returncode:
                       return {"repository": repository, "status": "incomplete",
                               "reason": f"Scanner exited {run.returncode}; see report.json", "evidence": evidence}
-                  return {"repository": repository, "status": "complete",
+                  return {"repository": repository, "status": "complete", "mode": mode,
                           "reason": "Snapshot replay matched report.json", "evidence": evidence}
 
           with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
@@ -114,7 +121,7 @@ jobs:
               "workflow_sha": os.environ["GITHUB_SHA"],
               "run_id": os.environ["GITHUB_RUN_ID"],
               "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
-              "scope": "dispatch input" if requested else "configured acquisition only",
+              "scope": "dispatch input" if requested else "ranked acquisition defaults",
               "projects": results,
           }
           (output / "coverage.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
