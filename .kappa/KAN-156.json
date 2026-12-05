@@ -1,0 +1,139 @@
+{
+  "schema_version": "kappa_learning.v1",
+  "agent": "builder",
+  "work": {
+    "problem": "Add regression tests and evidence for applicable local quality standards to Stakeholder Relay.",
+    "ticket": "KAN-156",
+    "repository": "Drecoder/stakeholder-relay"
+  },
+  "kappa": {
+    "register_sha256": "6b541ac6ab8e883052eaa296c68520f37bcd1d5eadb6c62ed4ae02f7ce1035a8",
+    "status": "consulted",
+    "journal_sha256": "3b3ce7a7bf36af507ecc7ebe2c103aaf7d3aa0529231da039bf88f27d5400d0f"
+  },
+  "query": {
+    "component": "playbook",
+    "rule_ids": [
+      "AGENTS.md#Agent Rules",
+      "AGENTS.md#Test Quality Rules"
+    ],
+    "fingerprints": [
+      "kappa-first"
+    ]
+  },
+  "result": "matches",
+  "classification": "related",
+  "findings": [
+    {
+      "id": "F-0014",
+      "relation": "not_applicable",
+      "reason": "Keep the source journal append-only.",
+      "applies": false,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0019",
+      "relation": "not_applicable",
+      "reason": "No attribution metrics change.",
+      "applies": false,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0022",
+      "relation": "related",
+      "reason": "Use the dedicated board work item and verified Ready state.",
+      "applies": true,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0029",
+      "relation": "not_applicable",
+      "reason": "No Builder or price contract change.",
+      "applies": false,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0030",
+      "relation": "related",
+      "reason": "Keep CAPA closure criteria and evidence attribution intact.",
+      "applies": true,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0035",
+      "relation": "related",
+      "reason": "Independent gate and pin adoption remain separate from local verification.",
+      "applies": true,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0037",
+      "relation": "related",
+      "reason": "Bind measurements to the exact baseline and candidate revisions.",
+      "applies": true,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0046",
+      "relation": "related",
+      "reason": "Use the approved publication identity and existing authority.",
+      "applies": true,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0047",
+      "relation": "not_applicable",
+      "reason": "No automation or merge authority expansion.",
+      "applies": false,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0060",
+      "relation": "not_applicable",
+      "reason": "No cloud controls change.",
+      "applies": false,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0098",
+      "relation": "related",
+      "reason": "Keep actual regression assertions and retain the inherited quality floors.",
+      "applies": true,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0099",
+      "relation": "not_applicable",
+      "reason": "No CAPA closure or lifecycle change.",
+      "applies": false,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0124",
+      "relation": "related",
+      "reason": "Preserve the approved publication route and human review.",
+      "applies": true,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0129",
+      "relation": "related",
+      "reason": "Use the canonical pinned standards and tools.",
+      "applies": true,
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0143",
+      "relation": "not_applicable",
+      "reason": "No runner metric changes.",
+      "applies": false,
+      "reuses_correction": false
+    }
+  ],
+  "lessons": [
+    "Preserve the manual workflow, require exact-revision evidence and record deferred independent controls."
+  ],
+  "uncertainty": [
+    "Baseline quality metrics and local tool availability are to be measured. Private central CI integration is deferred."
+  ]
+}

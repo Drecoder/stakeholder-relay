@@ -21,3 +21,25 @@ Repository configuration controls acquisition. A ranked scan uses the existing d
 The run uploads `coverage.json` together with the per-repository reports and hashes. A repository without a matching acquisition configuration appears as reporting-only. PostgreSQL patch tracking and Kafka issue tracking use sources outside the GitHub Issues scanner. Node.js keeps its upstream authorization hold.
 
 The [December 5 manual test](https://github.com/Drecoder/stakeholder-relay/actions/runs/47546302697) reported 13 repositories. Two ranked scans and eight metadata scans completed, and three entries were reporting-only.
+
+## Local quality checks
+
+Run these commands from the repository root with the approved Factory quality tools.
+The regression and acceptance tests use local fixtures and make no live acquisition requests.
+
+```sh
+python -B -m unittest discover -s tests
+coverage run -m unittest discover -s tests
+coverage xml
+coverage report --fail-under=99
+mutmut run
+mutmut results
+radon cc -s scan.py
+```
+
+The repository floors are defined in [`.ci/quality.v1.json`](.ci/quality.v1.json).
+Compare mutation results with the configured floor and retain the raw results with the exact
+commit. Measure existing and candidate code with the same tools before claiming a
+quality ratchet. Local evidence and EEP verification gaps are recorded in Shared Intelligence.
+Private central CI integration is deferred, so local results do not establish independent
+PR verification.
