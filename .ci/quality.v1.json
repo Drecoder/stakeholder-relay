@@ -1,0 +1,19 @@
+{
+  "schema_version": "quality.v1",
+  "repo": "Drecoder/stakeholder-relay",
+  "owner": "github:Drecoder",
+  "approved_in": "https://github.com/Drecoder/stakeholder-relay/pull/9",
+  "coverage": {
+    "floor": 0.99,
+    "changed_lines_target": 0.80,
+    "report": {
+      "path": "coverage.xml",
+      "format": "cobertura"
+    }
+  },
+  "mutation": {
+    "floor": 0.80,
+    "tool": "mutmut",
+    "paths": ["scan.py"]
+  }
+}

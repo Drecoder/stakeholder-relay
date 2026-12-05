@@ -75,16 +75,16 @@ class PaginationTests(unittest.TestCase):
 
     def test_rejects_foreign_and_repeated_next_urls_without_requesting_them(self):
         for next_url in ("https://example.org/next", scan.API + "/first"):
-            with self.subTest(next_url=next_url):
-                with patch.object(scan, "urlopen", return_value=http_response([], next_url)) as request:
-                    with self.assertRaisesRegex(ValueError, "invalid or repeated pagination URL"):
-                        list(scan.pages("/first", "fixture-token"))
-                    request.assert_called_once()
+            with (self.subTest(next_url=next_url),
+                  patch.object(scan, "urlopen", return_value=http_response([], next_url)) as request):
+                with self.assertRaisesRegex(ValueError, "invalid or repeated pagination URL"):
+                    list(scan.pages("/first", "fixture-token"))
+                request.assert_called_once()
 
     def test_rejects_non_list_payload(self):
-        with patch.object(scan, "urlopen", return_value=http_response({"message": "API error"})):
-            with self.assertRaisesRegex(TypeError, "expected a paginated list"):
-                list(scan.pages("/first", None))
+        with (patch.object(scan, "urlopen", return_value=http_response({"message": "API error"})),
+              self.assertRaisesRegex(TypeError, "expected a paginated list")):
+            list(scan.pages("/first", None))
 
 
 class RankedTests(unittest.TestCase):
@@ -245,10 +245,11 @@ class CommandTests(unittest.TestCase):
 
     def test_previous_without_replay_fails_before_acquisition(self):
         stderr = io.StringIO()
-        with patch.object(sys, "argv", ["scan.py", "--previous", "prior.json"]), \
-             patch.object(scan, "capture") as capture, patch.object(sys, "stderr", stderr):
-            with self.assertRaises(SystemExit) as invalid:
-                scan.main()
+        with (patch.object(sys, "argv", ["scan.py", "--previous", "prior.json"]),
+              patch.object(scan, "capture") as capture,
+              patch.object(sys, "stderr", stderr),
+              self.assertRaises(SystemExit) as invalid):
+            scan.main()
         capture.assert_not_called()
         self.assertEqual(invalid.exception.code, 2)
         self.assertIn("--previous requires --replay", stderr.getvalue())

@@ -3,15 +3,17 @@ import hashlib
 import io
 import json
 import os
+import runpy
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/fastapi-snapshot.yml"
+
+
 def scanner_result(command, *, cwd, capture_output, timeout):
     if command[3] == "--replay":
         return subprocess.CompletedProcess(command, 0, b"{}\n", b"")
@@ -28,10 +30,11 @@ class DispatchAcceptanceTests(unittest.TestCase):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("workflow_dispatch:", workflow)
         script = workflow.split("          python3 -B - <<'PY'\n", 1)[1].split("\n          PY\n", 1)[0]
-        code = compile("\n".join(line[10:] for line in script.splitlines()), str(WORKFLOW), "exec")
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
+        script_path = root / "dispatch.py"
+        script_path.write_text("\n".join(line[10:] for line in script.splitlines()), encoding="utf-8")
         (root / "projects").mkdir()
         (root / "config.json").write_text(json.dumps({"repository": "example/ranked"}), encoding="utf-8")
         for project in ("incomplete", "metadata"):
@@ -53,7 +56,7 @@ class DispatchAcceptanceTests(unittest.TestCase):
               patch("subprocess.run", side_effect=scanner_result)):
             try:
                 os.chdir(root)
-                exec(code, {})
+                runpy.run_path(str(script_path))
             except SystemExit as error:
                 return output, error.code
             finally:
