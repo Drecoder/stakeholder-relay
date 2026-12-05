@@ -1,0 +1,8 @@
+[tool.coverage.run]
+branch = true
+source = ["scan"]
+
+[tool.mutmut]
+paths_to_mutate = ["scan.py"]
+also_copy = ["config.json"]
+pytest_add_cli_args_test_selection = ["tests/test_scan.py"]
