@@ -1,5 +1,22 @@
 {
   "repository": "hashicorp/terraform",
   "api_version": "2022-11-28",
-  "mode": "metadata"
+  "mode": "metadata",
+  "max_pages": 5,
+  "bug_labels": [
+    "bug"
+  ],
+  "help_labels": [
+    "help wanted",
+    "good first issue"
+  ],
+  "blocked_labels": [
+    "duplicate",
+    "wontfix",
+    "invalid"
+  ],
+  "weights": {
+    "bug_label": 5,
+    "help_label": 3
+  }
 }

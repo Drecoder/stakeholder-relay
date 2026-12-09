@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from types import MappingProxyType
 from unittest.mock import patch
 from urllib.error import URLError
 
@@ -67,11 +68,22 @@ class PaginationTests(unittest.TestCase):
         self.assertEqual(first.get_header("X-github-api-version"), scan.CONFIG["api_version"])
         self.assertEqual(request.call_args.kwargs, {"timeout": 20})
 
-    def test_first_page_mode_does_not_follow_link_or_send_empty_auth(self):
-        with patch.object(scan, "urlopen", return_value=http_response([1], scan.API + "/next")) as request:
-            self.assertEqual(list(scan.pages("/first", None, first_page_only=True)), [1])
-        request.assert_called_once()
-        self.assertIsNone(request.call_args.args[0].get_header("Authorization"))
+    def test_page_limit_stops_following_links_and_reports_truncation(self):
+        for limit, next_url, truncated in ((1, scan.API + "/next", True), (1, None, False)):
+            with self.subTest(next_url=next_url):
+                state = {}
+                with patch.object(scan, "urlopen", return_value=http_response([1], next_url)) as request:
+                    self.assertEqual(list(scan.pages("/first", None, max_pages=limit, state=state)), [1])
+                request.assert_called_once()
+                self.assertIsNone(request.call_args.args[0].get_header("Authorization"))
+                self.assertEqual(state, {"truncated": truncated})
+
+    def test_page_limit_without_state_and_two_pages(self):
+        next_url = scan.API + "/page-two"
+        with patch.object(scan, "urlopen", side_effect=[http_response([1], next_url), http_response([2])]):
+            self.assertEqual(list(scan.pages("/page-one", None, max_pages=2)), [1, 2])
+        with patch.object(scan, "urlopen", return_value=http_response([1], next_url)):
+            self.assertEqual(list(scan.pages("/page-one", None, max_pages=1)), [1])
 
     def test_rejects_foreign_and_repeated_next_urls_without_requesting_them(self):
         for next_url in ("https://example.org/next", scan.API + "/first"):
@@ -183,13 +195,17 @@ class MetadataTests(unittest.TestCase):
         self.assertEqual(data["timelines"], {})
         self.assertEqual(result["status"], "complete")
         self.assertEqual(result["candidates"], [])
+        self.assertEqual([row["exclusions"] for row in result["exclusions"]], [["referenced_by_open_pr"]])
         self.assertIsNone(result["changes"])
         self.assertEqual(result["issues"], [{
             "number": 1, "url": issue()["html_url"], "title": "Sample issue",
-            "updated_at": "2026-12-05T00:00:00Z", "labels": ["bug"],
+            "updated_at": "2026-12-05T00:00:00Z", "labels": ["bug"], "assigned": False,
         }])
         self.assertEqual(result["pulls"][0]["url"], pull()["html_url"])
-        self.assertIn("first page per endpoint (up to 100)", text)
+        self.assertEqual(result["pulls"][0]["references"], [1])
+        self.assertNotIn("body", result["pulls"][0])
+        self.assertEqual(result["truncated"], {"issues": True, "pulls": True})
+        self.assertIn("up to 1 pages per endpoint (page limit reached)", text)
 
     def test_metadata_keeps_successful_endpoint_after_peer_failure(self):
         for error in (URLError("unreachable"), KeyError("number")):
@@ -203,6 +219,133 @@ class MetadataTests(unittest.TestCase):
                 self.assertEqual(result["status"], "incomplete")
                 self.assertEqual([record["number"] for record in result["issues"]], [1])
                 self.assertEqual(result["errors"], [{"query": scan.PULLS, "error": str(error)}])
+
+
+class MetadataDepthTests(unittest.TestCase):
+    def capture(self, responses, pages=3):
+        with patch.object(scan, "METADATA_ONLY", True), patch.object(scan, "MAX_PAGES", pages), \
+                patch.object(scan, "urlopen", side_effect=responses) as request:
+            return scan.capture(None), request
+
+    def test_depth_follows_pages_up_to_limit_and_deduplicates_rows(self):
+        responses = [
+            http_response([issue(1), issue(2)], scan.API + "/i2"), http_response([issue(2), issue(3)]),
+            http_response([pull(10)]),
+        ]
+        data, request = self.capture(responses)
+        self.assertEqual([row["number"] for row in data["issues"]], [1, 2, 3])
+        self.assertEqual(request.call_count, 3)
+        self.assertEqual(data["truncated"], {"issues": False, "pulls": False})
+
+    def test_references_use_title_and_bounded_body_without_keywords(self):
+        row = pull(title="Handle edge case (#7)", body="see #8 and #8\n" + "x" * 5000 + " #9")
+        self.assertEqual(scan.references(row), [7, 8])
+        self.assertEqual(scan.references({"title": "t", "body": None}), [])
+
+    def test_metadata_rank_uses_labels_and_excludes_claimed_or_referenced(self):
+        data = {"issues": [
+            {"number": 1, "title": "a", "url": "u1", "labels": ["bug"], "assigned": False},
+            {"number": 2, "title": "b", "url": "u2", "labels": ["bug"], "assigned": True},
+            {"number": 3, "title": "c", "url": "u3", "labels": ["bug", "blocked"], "assigned": False},
+            {"number": 4, "title": "d", "url": "u4", "labels": ["bug"], "assigned": False},
+            {"number": 5, "title": "e", "url": "u5", "labels": ["docs"], "assigned": False},
+            {"number": 6, "title": "f", "url": "u6", "labels": ["help wanted", "bug"], "assigned": False},
+        ], "pulls": [{"references": [4]}]}
+        config = scan.CONFIG | {"bug_labels": ["bug"], "help_labels": ["help wanted"],
+                                "blocked_labels": ["blocked"]}
+        with patch.object(scan, "CONFIG", config):
+            ranked = scan.metadata_rank(data)
+        self.assertEqual([(r["number"], r["score"], r["exclusions"]) for r in ranked], [
+            (6, 8, []), (1, 5, []), (2, 5, ["assigned"]), (3, 5, ["blocked_label"]),
+            (4, 5, ["referenced_by_open_pr"]), (5, 0, ["no_priority_signal"])])
+
+    def test_metadata_rank_defaults_to_no_signal_without_configured_labels(self):
+        data = {"issues": [{"number": 1, "title": "a", "url": "u", "labels": ["bug"], "assigned": False}],
+                "pulls": []}
+        config = {key: value for key, value in scan.CONFIG.items()
+                  if key not in {"bug_labels", "help_labels", "blocked_labels", "weights"}}
+        with patch.object(scan, "CONFIG", config):
+            self.assertEqual(scan.metadata_rank(data)[0]["exclusions"], ["no_priority_signal"])
+
+    def test_replays_earlier_snapshots_without_depth_fields(self):
+        earlier = {"schema_version": 1, "repository": scan.REPO, "mode": "metadata",
+                   "retrieved_at": "t", "issues_complete": True, "pulls_complete": True, "errors": [],
+                   "issues": [{"number": 1, "title": "a", "url": "u", "updated_at": "t", "labels": ["bug"]}],
+                   "pulls": [{"number": 2, "title": "p", "url": "v", "updated_at": "t", "labels": []}]}
+        config = scan.CONFIG | {"bug_labels": ["bug"]}
+        with patch.object(scan, "CONFIG", config), patch.object(scan, "METADATA_ONLY", True):
+            result = scan.report(earlier, None)
+        self.assertEqual([row["number"] for row in result["candidates"]], [1])
+        self.assertEqual(result["truncated"], {})
+        self.assertIn("(page depth not recorded)", result["scope"])
+
+    def test_markdown_lists_label_ranked_candidates_as_plain_text(self):
+        result = {"status": "complete", "retrieved_at": "t", "scope": "s", "issues": [], "pulls": [],
+                  "candidates": [{"number": 1, "title": "<b>x</b>\n[y](z)", "url": "u", "score": 5}],
+                  "exclusions": []}
+        with patch.object(scan, "METADATA_ONLY", True):
+            text = scan.markdown(result)
+        self.assertIn("- [#1](u) bx/b y(z) · 5 points", text)
+
+
+class JiraSourceTests(unittest.TestCase):
+    CONFIGURATION = MappingProxyType({"base": "https://tracker.example/jira", "project": "KAFKA",
+                     "jql": "project = KAFKA AND resolution = Unresolved"})
+
+    def page(self, keys, total):
+        rows = [{"key": key, "fields": {
+            "summary": f"summary {key}", "updated": "2026-12-05T00:00:00.000+0000",
+            "labels": ["Flaky"], "issuetype": {"name": "Bug"}, "assignee": None if key.endswith("1") else {"name": "owner"}}}
+            for key in keys]
+        return io.BytesIO(json.dumps({"issues": rows, "total": total}).encode())
+
+    def run_rows(self, responses, pages=2):
+        state = {}
+        with patch.object(scan, "JIRA", dict(self.CONFIGURATION)), patch.object(scan, "MAX_PAGES", pages), \
+                patch.object(scan, "urlopen", side_effect=responses) as request:
+            return list(scan.jira_rows(state)), state, request
+
+    def test_reads_read_only_pages_with_bounded_query(self):
+        rows, state, request = self.run_rows([self.page(["KAFKA-1"], 2), self.page(["KAFKA-2"], 2)])
+        self.assertEqual([row["number"] for row in rows], [1, 2])
+        self.assertEqual(rows[0]["url"], "https://tracker.example/jira/browse/KAFKA-1")
+        self.assertEqual(rows[0]["labels"], ["flaky", "issuetype:bug"])
+        self.assertEqual([row["assigned"] for row in rows], [False, True])
+        self.assertEqual(state, {"truncated": False})
+        first = request.call_args_list[0].args[0]
+        self.assertEqual(first.get_method(), "GET")
+        self.assertIn("startAt=0&maxResults=100", first.full_url)
+        self.assertIn("startAt=1&maxResults=100", request.call_args_list[1].args[0].full_url)
+
+    def test_reports_truncation_at_page_limit_and_stops_on_empty_page(self):
+        rows, state, _ = self.run_rows([self.page(["KAFKA-1"], 9)], pages=1)
+        self.assertEqual((len(rows), state), (1, {"truncated": True}))
+        rows, state, _ = self.run_rows([self.page([], 9)])
+        self.assertEqual((rows, state), ([], {"truncated": False}))
+
+    def test_rejects_non_https_source_without_a_request(self):
+        with (patch.object(scan, "JIRA", {**self.CONFIGURATION, "base": "http://tracker.example"}),
+              patch.object(scan, "urlopen") as request,
+              self.assertRaisesRegex(ValueError, "must use https")):
+            list(scan.jira_rows({}))
+        request.assert_not_called()
+
+    def test_capture_uses_jira_issues_and_github_pull_references(self):
+        pulls = http_response([pull(10, title="KAFKA-1: fix", body="")])
+        with patch.object(scan, "METADATA_ONLY", True), patch.object(scan, "JIRA", dict(self.CONFIGURATION)), \
+                patch.object(scan, "REFERENCE", scan.re.compile(r"\bKAFKA-(\d+)\b")), \
+                patch.object(scan, "urlopen", side_effect=[self.page(["KAFKA-1"], 1), pulls]):
+            data = scan.capture(None)
+        self.assertEqual(data["issues"][0]["number"], 1)
+        self.assertEqual(data["pulls"][0]["references"], [1])
+        self.assertEqual(data["truncated"], {"issues": False, "pulls": False})
+
+    def test_jira_failure_marks_endpoint_incomplete(self):
+        with patch.object(scan, "METADATA_ONLY", True), patch.object(scan, "JIRA", dict(self.CONFIGURATION)), \
+                patch.object(scan, "urlopen", side_effect=[URLError("down"), http_response([pull()])]):
+            data = scan.capture(None)
+        self.assertFalse(data["issues_complete"])
+        self.assertEqual(data["errors"][0]["query"], scan.ISSUES)
 
 
 class CommandTests(unittest.TestCase):
