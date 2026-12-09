@@ -7,7 +7,8 @@ Stakeholder Relay runs read-only public OSS acquisition for the Software Factory
 | Acquisition scope | Behavior |
 | --- | --- |
 | Ranked | [FastAPI](config.json) and [DuckDB](projects/duckdb.json) keep their ranked scans and replay checks. |
-| Metadata | The metadata configurations in [projects/](projects/) define the repositories with first-page issue and pull-request scanning. |
+| Metadata | The metadata configurations in [projects/](projects/) define up to `max_pages` (default 1, cap 10) pages per endpoint, deduplicated by number, with label ranking and open-PR reference checks. |
+| Kafka (unverified) | [projects/kafka.json](projects/kafka.json) reads unresolved KAFKA bugs through the read-only Jira REST search. Pull requests come from GitHub and are matched by `KAFKA-N` title references. The source could not be reached from the build sandbox, so the first manual run must confirm it. |
 | Reporting-only | A requested repository without an acquisition configuration still appears in the coverage report. |
 
 Node.js asks external automation operators to seek authorization before interacting with the project. Confirm whether the read-only scanner is covered before enabling it. See the [Node.js automation and bot policy](https://github.com/nodejs/node/blob/main/CONTRIBUTING.md#automation-and-bots).
@@ -16,7 +17,9 @@ Node.js asks external automation operators to seek authorization before interact
 
 Open **Actions → OSS public snapshot → Run workflow**. Select the intended workflow revision and enter the public repository slugs from the current stakeholder inventory in the `repositories` field, separated by spaces. Leave the field empty to use the existing ranked acquisition defaults.
 
-Repository configuration controls acquisition. A ranked scan uses the existing discovery and replay behavior. A metadata scan captures the first page of open issues and pull requests, with up to 100 entries per endpoint. It records numbers, titles, links, update times, and labels for manual triage. Candidate ranking and fixing-PR validation are outside that mode.
+Repository configuration controls acquisition. A ranked scan uses the existing discovery and replay behavior. A metadata scan pages through open issues and pull requests (100 per page, up to `max_pages`) and records `truncated` when the limit is reached. Issues are ranked by configured `bug_labels`, `help_labels` and `weights`, and excluded when assigned, labelled with `blocked_labels`, or referenced by an open PR. Ranking uses labels only: reproduction and fixing-PR validation stay outside this mode, and the output says so. Earlier snapshots still replay.
+
+**Deferred.** Incremental acquisition needs a persisted baseline, and artifacts expire after 7 days, so it needs new storage and Owner authorization. PostgreSQL has no verified read-only machine-readable source (the pgsql-bugs archive and commitfest are HTML only), so it stays reporting-only until the Owner chooses one. Request volume is about 10 requests per repository against the 1,000 per hour `GITHUB_TOKEN` limit, so acquisition frequency is unchanged.
 
 The run uploads `coverage.json` together with the per-repository reports and hashes. A repository without a matching acquisition configuration appears as reporting-only. PostgreSQL patch tracking and Kafka issue tracking use sources outside the GitHub Issues scanner. Node.js keeps its upstream authorization hold.
 
