@@ -26,7 +26,7 @@ def scanner_result(command, *, cwd, capture_output, timeout):
 
 
 class DispatchAcceptanceTests(unittest.TestCase):
-    def run_dispatch(self, repositories):
+    def run_dispatch(self, repositories, event="workflow_dispatch"):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("workflow_dispatch:", workflow)
         script = workflow.split("          python3 -B - <<'PY'\n", 1)[1].split("\n          PY\n", 1)[0]
@@ -45,6 +45,7 @@ class DispatchAcceptanceTests(unittest.TestCase):
         env = {
             "RUNNER_TEMP": str(root),
             "REQUESTED_REPOSITORIES": repositories,
+            "GITHUB_EVENT_NAME": event,
             "GITHUB_SHA": "fixture",
             "GITHUB_RUN_ID": "42",
             "GITHUB_RUN_ATTEMPT": "1",
@@ -87,6 +88,19 @@ class DispatchAcceptanceTests(unittest.TestCase):
         self.assertEqual(exit_status, 0)
         self.assertEqual(manifest["scope"], "ranked acquisition defaults")
         self.assertEqual([item["repository"] for item in manifest["projects"]], ["example/ranked"])
+
+    def test_schedule_covers_every_configured_source_and_stamps_the_manifest(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("cron: '30 5 * * *'", workflow)
+        self.assertIn("timezone: America/Chicago", workflow)
+        output, exit_status = self.run_dispatch("", event="schedule")
+        manifest = json.loads((output / "coverage.json").read_text())
+        self.assertEqual(exit_status, 1)
+        self.assertEqual(manifest["scope"], "scheduled portfolio")
+        self.assertEqual(manifest["event"], "schedule")
+        self.assertRegex(manifest["generated_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$")
+        self.assertEqual([item["repository"] for item in manifest["projects"]],
+                         ["example/ranked", "incomplete/repo", "metadata/repo"])
 
     def test_rejects_duplicates_and_path_traversal_before_acquisition(self):
         for names in ("example/ranked example/ranked", "../outside"):
