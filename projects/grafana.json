@@ -2,7 +2,7 @@
   "repository": "grafana/grafana",
   "api_version": "2022-11-28",
   "mode": "metadata",
-  "max_pages": 5,
+  "max_pages": 13,
   "bug_labels": [
     "type/bug"
   ],
