@@ -2,7 +2,7 @@
   "repository": "prometheus/prometheus",
   "api_version": "2022-11-28",
   "mode": "metadata",
-  "max_pages": 8,
+  "max_pages": 13,
   "bug_labels": [
     "kind/bug"
   ],

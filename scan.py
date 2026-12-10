@@ -17,7 +17,7 @@ DIRECTORY = Path(__file__).resolve().parent
 CONFIG = json.loads((DIRECTORY / "config.json").read_text(encoding="utf-8"))
 REPO = CONFIG["repository"]
 METADATA_ONLY = CONFIG.get("mode") == "metadata"
-MAX_PAGES = min(int(CONFIG.get("max_pages", 1)), 10)
+MAX_PAGES = min(int(CONFIG.get("max_pages", 1)), 21)
 JIRA = CONFIG.get("jira")
 API = "https://api.github.com"
 ISSUES = f"/repos/{REPO}/issues?state=open&per_page=100"

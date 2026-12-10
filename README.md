@@ -7,7 +7,7 @@ Stakeholder Relay runs read-only public OSS acquisition for the Software Factory
 | Acquisition scope | Behavior |
 | --- | --- |
 | Ranked | [FastAPI](config.json) keeps its ranked scan and replay checks. DuckDB was retired from acquisition because upstream prohibits AI-generated pull requests; its earlier results remain in the git history. |
-| Metadata | The metadata configurations in [projects/](projects/) define up to `max_pages` (default 1, cap 10) pages per endpoint, deduplicated by number, with label ranking and open-PR reference checks. |
+| Metadata | The metadata configurations in [projects/](projects/) define up to `max_pages` (default 1, cap 21) pages per endpoint, deduplicated by number, with label ranking and open-PR reference checks. |
 | Kafka (unverified) | [projects/kafka.json](projects/kafka.json) reads unresolved KAFKA bugs through the read-only Jira REST search. Pull requests come from GitHub and are matched by `KAFKA-N` title references. The source could not be reached from the build sandbox, so the first manual run must confirm it. |
 | Reporting-only | A requested repository without an acquisition configuration still appears in the coverage report. |
 
