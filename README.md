@@ -13,6 +13,10 @@ Stakeholder Relay runs read-only public OSS acquisition for the Software Factory
 
 Node.js asks external automation operators to seek authorization before interacting with the project. Confirm whether the read-only scanner is covered before enabling it. See the [Node.js automation and bot policy](https://github.com/nodejs/node/blob/main/CONTRIBUTING.md#automation-and-bots).
 
+## Scheduled discovery run
+
+The same workflow also runs daily at 05:30 America/Chicago (`timezone: America/Chicago`, so DST is handled by GitHub) and scans every configured source. Retired DuckDB has no configuration, so it stays excluded. The manifest records `event` and `generated_at`. The run is read-only, posts nothing upstream and holds no credentials beyond `contents: read`. The artifact is the acquisition input for the qualification step (ownership, competing-PR, policy and maintainer-interest checks and comment drafts) and expires after 7 days. GitHub can delay scheduled runs, and disables them after 60 days without repository activity. Scheduled runs start only from the default branch after the Owner merges this change. A repository that cannot be acquired is reported `incomplete` and fails the run, which is the documented failure signal.
+
 ## Manual portfolio run
 
 Open **Actions → OSS public snapshot → Run workflow**. Select the intended workflow revision and enter the public repository slugs from the current stakeholder inventory in the `repositories` field, separated by spaces. Leave the field empty to use the existing ranked acquisition defaults.
