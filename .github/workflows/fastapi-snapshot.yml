@@ -149,3 +149,65 @@ jobs:
           path: ${{ runner.temp }}/oss-acquisition/
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    # F-0219 (KAN-147): one immutable release per successful run, so agent sessions read snapshots
+    # from GitHub release assets. This job alone may write; acquisition stays read-only.
+    needs: acquire
+    if: ${{ needs.acquire.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: oss-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/oss-acquisition
+          digest-mismatch: error
+      - name: Build the public-data release assets
+        shell: bash
+        run: python3 -B snapshot_release.py build --acquisition "$RUNNER_TEMP/oss-acquisition" --out "$RUNNER_TEMP/release"
+      - name: Publish once, never replace
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/release"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            existing="$RUNNER_TEMP/existing"
+            gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern manifest.json --dir "$existing"
+            if ! cmp -s "$existing/manifest.json" "$out/manifest.json"; then
+              echo "::error::$TAG is already published with different content; a snapshot is never replaced"
+              exit 1
+            fi
+            echo "$TAG already holds identical content"
+          else
+            # Created as a draft with both assets, then published, so no reader ever sees a
+            # release with one asset missing.
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --draft \
+              --title "OSS public snapshot $TAG" \
+              --notes "Public-data snapshot of run $GITHUB_RUN_ID (attempt $GITHUB_RUN_ATTEMPT) at $GITHUB_SHA. Verify with snapshot_release.py verify before use." \
+              "$out/manifest.json" "$out/$TAG.tar.gz"
+          fi
+          if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = "true" ]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
+          fi
+      - name: Verify the published release as a consumer would
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          check="$RUNNER_TEMP/check"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$check"
+          commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)"
+          mapfile -t expected < <(python3 -B -c 'import json,sys; [print(p["repository"]) for p in json.load(open(sys.argv[1]))["coverage"] if p["status"] == "complete"]' "$check/manifest.json")
+          python3 -B snapshot_release.py verify --manifest "$check/manifest.json" --bundle "$check/$TAG.tar.gz" \
+            --tag "$TAG" --tag-commit "$commit" --source-repository "$GITHUB_REPOSITORY" --expect "${expected[@]}"

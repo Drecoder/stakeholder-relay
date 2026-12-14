@@ -1,0 +1,45 @@
+{
+  "schema_version": "kappa_learning.v1",
+  "agent": "builder",
+  "work": {
+    "ticket": "KAN-147",
+    "repository": "Drecoder/stakeholder-relay",
+    "problem": "F-0219 preventive action, owner option (a) approved 2026-12-14 20:35Z: publish each successful OSS public snapshot run as one immutable GitHub release with a SHA-256 manifest and provenance, from a dedicated publication job that alone holds contents: write. Add a fail-closed consumer verifier (integrity, freshness, provenance, coverage), so cloud agent sessions retrieve snapshots from release-assets.githubusercontent.com instead of the per-run blob hosts the egress allowlist refuses."
+  },
+  "kappa": {
+    "status": "consulted",
+    "register_sha256": "61ed290c67b214a90022852e9ef68b1e3eab0ef868a10a2c75942f717b7b5fd5",
+    "journal_sha256": "bf0d47b796d597f2066e17b1bd399c4f8ad45ddfdb66b89e546baff2582191fe"
+  },
+  "query": {
+    "component": "stakeholder-relay",
+    "rule_ids": [
+      "AGENTS.md#Agent Rules",
+      "AGENTS.md#Supply Chain Rules",
+      "AGENTS.md#Security Rules"
+    ],
+    "fingerprints": [
+      "artifact-retrieval-blocked-by-egress-allowlist"
+    ]
+  },
+  "result": "matches",
+  "classification": "same",
+  "findings": [
+    {
+      "id": "F-0219",
+      "relation": "same",
+      "applies": true,
+      "reason": "This is F-0219's preventive action as the owner chose it (option a). It changes how snapshots are published and verified; it does not close F-0219, which stays open until a real agent session retrieves and verifies a published snapshot without a manual download.",
+      "reuses_correction": false
+    }
+  ],
+  "lessons": [
+    "Retrieval must go through hosts already on the allowlist; a per-run storage host can never be approved one host at a time, so the fix moves the data to a stable GitHub host, not the allowlist.",
+    "A public release is publication: only an allow-list of public-data files is published, and the consumer verifies digests, freshness, provenance and coverage before use and refuses on any gap."
+  ],
+  "uncertainty": [
+    "That release asset downloads from a cloud session resolve only to allowed hosts (release-assets.githubusercontent.com) is to be shown by the first real retrieval after merge; until then it is expected, not established.",
+    "The publication job's contents: write is new for this repository; KAN-156's no-new-permissions restriction is preserved for every other job by owner direction 20:35Z.",
+    "Kappa was read from EEP main using the builder journal; the session agent is Claude, not the Builder."
+  ]
+}
