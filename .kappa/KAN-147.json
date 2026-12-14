@@ -1,0 +1,189 @@
+{
+  "schema_version": "kappa_learning.v1",
+  "agent": "builder",
+  "work": {
+    "problem": "Add read-only metadata acquisition configurations for the eight KAN-147 Day 7 OSS Lab stakeholders.",
+    "ticket": "KAN-147",
+    "repository": "Drecoder/stakeholder-relay"
+  },
+  "kappa": {
+    "status": "consulted",
+    "register_sha256": "e027338584915a30702d06fdc5986ccdcde2bd05712f47b0665c2820731fef30",
+    "journal_sha256": "aa1872eafb626d8bf3fbf8c3d3c7b5c851986f32aea606e89b0e6cd431322102"
+  },
+  "query": {
+    "component": "playbook",
+    "rule_ids": [
+      "AGENTS.md#Agent Rules"
+    ],
+    "fingerprints": [
+      "stakeholder-onboarding"
+    ]
+  },
+  "result": "matches",
+  "classification": "related",
+  "findings": [
+    {
+      "id": "F-0014",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No journal change; the source journal stays append-only.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0019",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No attribution metric change.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0022",
+      "relation": "related",
+      "applies": true,
+      "reason": "Use the verified OL Epic keys OL-83 to OL-90, created after a duplicate check, as the work items.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0029",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No Builder spec or price contract change.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0030",
+      "relation": "related",
+      "applies": true,
+      "reason": "Keep CAPA closure criteria intact; no CAPA item is opened or closed by onboarding.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0035",
+      "relation": "related",
+      "applies": true,
+      "reason": "Local test runs are claims; independent exact-head CI on each PR is the verification.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0037",
+      "relation": "related",
+      "applies": true,
+      "reason": "Every upstream source is cited at an exact commit SHA read on 2026-12-14.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0046",
+      "relation": "related",
+      "applies": true,
+      "reason": "Commits use an agent author line, but the push and PR use the session's GitHub credential, which resolves to the owner account. Systemic correction belongs to KAN-169 and KAN-56; not duplicated here.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0047",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No autonomy-level promotion.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0060",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No governance baseline or guardrail change.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0099",
+      "relation": "related",
+      "applies": true,
+      "reason": "Each change cites KAN-147 and the OL Epics so no change is untracked.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0124",
+      "relation": "related",
+      "applies": true,
+      "reason": "Recurring pattern: this PR is opened under the owner's account through the session integration. Reported to the Owner; correction stays with the parent Factory (KAN-169, KAN-56).",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0129",
+      "relation": "related",
+      "applies": true,
+      "reason": "Reuse the canonical EEP skills at the QA pin; no skill copy is created or edited.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0143",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No CI metric change.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0152",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No Genesis acceptance tests touched.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0184",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No store or restore procedure touched.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0186",
+      "relation": "related",
+      "applies": true,
+      "reason": "Session evidence also persists in the local OSS Lab workspace; GitHub remains the authoritative copy.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0202",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No AWS control change.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0203",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No AWS budget control change.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0205",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No evaluation budget involved.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0206",
+      "relation": "related",
+      "applies": true,
+      "reason": "Registry rows and extensions carry their content, not pointers.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0207",
+      "relation": "related",
+      "applies": true,
+      "reason": "Ticket keys cited only after Jira assigned them (OL-83 to OL-90 created before these records).",
+      "reuses_correction": false
+    }
+  ],
+  "lessons": [
+    "Stakeholder onboarding is one change per repository: registry row, Relay config, OL Epic and extension together.",
+    "Upstream contribution restrictions (OpenTofu LLM ban, SQLAlchemy open-for-pull-requests gate, Redis CLA) are recorded as mandatory rows, not summarized away."
+  ],
+  "uncertainty": [
+    "Kappa was read from EEP main 3fd6026 using the builder journal; the session agent is Claude, not the Builder.",
+    "In stakeholder-relay the configuration commit preceded this record in the same PR; the record was added before review."
+  ]
+}
