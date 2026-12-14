@@ -1,0 +1,25 @@
+{
+  "repository": "litestar-org/litestar",
+  "api_version": "2022-11-28",
+  "mode": "metadata",
+  "max_pages": 13,
+  "bug_labels": [
+    "Bug :bug:",
+    "type/bug"
+  ],
+  "help_labels": [
+    "Help Wanted :sos:",
+    "Good First Issue"
+  ],
+  "blocked_labels": [
+    "Duplicate",
+    "Invalid",
+    "wontfix",
+    ":no_entry: Not Planned",
+    "Blocked :no_entry_sign:"
+  ],
+  "weights": {
+    "bug_label": 5,
+    "help_label": 3
+  }
+}
