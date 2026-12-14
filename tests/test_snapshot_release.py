@@ -5,10 +5,13 @@ import datetime
 import hashlib
 import io
 import json
+import os
 import tarfile
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 import snapshot_release as sr
 
@@ -183,7 +186,11 @@ class Workflow(unittest.TestCase):
         head, jobs = text.split("\njobs:\n", 1)
         self.assertIn("permissions:\n  contents: read", head)
         acquire, publish = jobs.split("\n  publish:\n", 1)
-        self.assertNotIn("write", acquire)
+        # The acquisition job keeps the workflow's read-only token: it declares
+        # no permissions of its own (its embedded Python writes files, so the
+        # check is on permission keys, not the bare word "write").
+        self.assertNotIn("permissions:", acquire)
+        self.assertNotIn(": write", acquire)
         self.assertEqual(text.count("contents: write"), 1)
         self.assertIn("    permissions:\n      contents: write", publish)
         self.assertIn("needs: acquire", publish)
@@ -195,3 +202,98 @@ class Workflow(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Refusals(Fixture):
+    def test_build_refuses_evidence_outside_the_public_allow_list(self):
+        coverage = json.loads((self.acq / "coverage.json").read_text())
+        log = "fastapi/fastapi/scanner.log"
+        coverage["projects"][0]["evidence"][log] = hashlib.sha256((self.acq / log).read_bytes()).hexdigest()
+        (self.acq / "coverage.json").write_text(json.dumps(coverage))
+        with self.assertRaises(sr.VerificationError) as caught:
+            self.build()
+        self.assertEqual(caught.exception.reasons, ["unpublishable_evidence"])
+        self.assertFalse((self.tmp / "out").exists())
+
+    def test_unreadable_bundle_and_timestamps(self):
+        _, m, b = self.build()
+        junk = b"not a tarball"
+        forged = json.loads(m)
+        forged["bundle"]["sha256"] = hashlib.sha256(junk).hexdigest()
+        self.assertRefused("bundle_unreadable", json.dumps(forged).encode(), junk)
+        for value in ("2026-12-14T19:30:00", "yesterday", None):
+            naive = json.loads(m)
+            naive["generated_at"] = value
+            self.assertRefused("generated_at_unreadable", json.dumps(naive).encode(), b)
+        self.assertRefused("manifest_unreadable", b"[]", b)
+
+    def test_listed_file_missing_from_bundle(self):
+        _, m, b = self.build()
+        extra = json.loads(m)
+        extra["files"].append({"path": "redis/redis/extra.json", "sha256": "0" * 64, "bytes": 1})
+        self.assertRefused("missing_file", json.dumps(extra).encode(), b)
+
+    def test_expected_repository_incomplete(self):
+        _, m, b = self.build()
+        forged = json.loads(m)
+        forged["coverage"][1]["status"] = "reporting-only"
+        self.assertRefused("expected_repository_incomplete", json.dumps(forged).encode(), b)
+
+    def test_coverage_json_that_is_not_json(self):
+        _, m, b = self.build()
+        files = sr._read_bundle(b, [])
+        files["coverage.json"] = b"{"
+        bundle = sr._bundle(files)
+        forged = json.loads(m)
+        forged["bundle"]["sha256"] = hashlib.sha256(bundle).hexdigest()
+        for entry in forged["files"]:
+            if entry["path"] == "coverage.json":
+                entry["sha256"], entry["bytes"] = hashlib.sha256(b"{").hexdigest(), 1
+        self.assertRefused("coverage_mismatch", json.dumps(forged).encode(), bundle)
+
+    def test_tag_must_match_the_run_the_manifest_records(self):
+        _, m, b = self.build()
+        forged = json.loads(m)
+        forged["run_id"] = "1"
+        self.assertRefused("tag_mismatch", json.dumps(forged).encode(), b)
+
+    def test_build_refuses_symlinked_evidence(self):
+        target = self.acq / "fastapi/fastapi/20261214T193000Z/report.md"
+        secret = self.acq / "fastapi/fastapi/scanner.log"
+        target.unlink()
+        target.symlink_to(secret)
+        coverage = json.loads((self.acq / "coverage.json").read_text())
+        coverage["projects"][0]["evidence"][str(target.relative_to(self.acq))] = hashlib.sha256(secret.read_bytes()).hexdigest()
+        (self.acq / "coverage.json").write_text(json.dumps(coverage))
+        with self.assertRaises(sr.VerificationError) as caught:
+            self.build()
+        self.assertEqual(caught.exception.reasons, ["unpublishable_evidence"])
+
+class CommandLine(Fixture):
+    def run_main(self, argv, env=None):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, env or {}), redirect_stdout(out), redirect_stderr(err):
+            code = sr._main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_build_then_verify_and_extract(self):
+        env = {"GITHUB_REPOSITORY": SOURCE, "GITHUB_SHA": SHA, "GITHUB_RUN_ID": "49374203327", "GITHUB_RUN_ATTEMPT": "1"}
+        out = self.tmp / "out"
+        code, printed, _ = self.run_main(["build", "--acquisition", str(self.acq), "--out", str(out)], env)
+        self.assertEqual((code, printed), (0, "snapshot-49374203327-1\n"))
+        extract = self.tmp / "extract"
+        args = ["verify", "--manifest", str(out / "manifest.json"), "--bundle", str(out / "snapshot-49374203327-1.tar.gz"),
+                "--tag", "snapshot-49374203327-1", "--tag-commit", SHA, "--expect", *REPOS,
+                "--max-age-hours", str(10 ** 6), "--extract", str(extract)]
+        code, printed, _ = self.run_main(args)
+        self.assertEqual(code, 0)
+        self.assertEqual(printed, "verified snapshot-49374203327-1: 7 files\n")
+        self.assertEqual((extract / "coverage.json").read_bytes(), (self.acq / "coverage.json").read_bytes())
+        self.assertFalse(list(extract.rglob("scanner.log")))
+
+    def test_verify_refuses_missing_assets_with_reasons(self):
+        args = ["verify", "--manifest", str(self.tmp / "none.json"), "--bundle", str(self.tmp / "none.tar.gz"),
+                "--tag", "snapshot-1-1", "--tag-commit", SHA, "--expect", *REPOS]
+        code, printed, err = self.run_main(args)
+        self.assertEqual((code, printed, err), (1, "", "refused: manifest_missing\n"))
+
