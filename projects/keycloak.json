@@ -1,18 +1,18 @@
 {
-  "repository": "opentofu/opentofu",
+  "repository": "keycloak/keycloak",
   "api_version": "2022-11-28",
   "mode": "metadata",
-  "max_pages": 13,
+  "max_pages": 6,
   "bug_labels": [
-    "bug"
+    "kind/bug"
   ],
   "help_labels": [
     "help wanted",
     "good first issue"
   ],
   "blocked_labels": [
-    "blocked",
-    "rfc-blocked"
+    "duplicate",
+    "kind/cve"
   ],
   "weights": {
     "bug_label": 5,

@@ -1,0 +1,22 @@
+{
+  "repository": "guacsec/guac",
+  "api_version": "2022-11-28",
+  "mode": "metadata",
+  "max_pages": 6,
+  "bug_labels": [
+    "bug"
+  ],
+  "help_labels": [
+    "good first issue",
+    "help wanted"
+  ],
+  "blocked_labels": [
+    "duplicate",
+    "wontfix",
+    "long-term"
+  ],
+  "weights": {
+    "bug_label": 5,
+    "help_label": 3
+  }
+}

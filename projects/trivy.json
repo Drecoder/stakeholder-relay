@@ -1,0 +1,22 @@
+{
+  "repository": "aquasecurity/trivy",
+  "api_version": "2022-11-28",
+  "mode": "metadata",
+  "max_pages": 6,
+  "bug_labels": [
+    "kind/bug",
+    "bug"
+  ],
+  "help_labels": [
+    "good first issue",
+    "help wanted"
+  ],
+  "blocked_labels": [
+    "duplicate",
+    "lifecycle/frozen"
+  ],
+  "weights": {
+    "bug_label": 5,
+    "help_label": 3
+  }
+}

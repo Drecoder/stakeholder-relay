@@ -1,0 +1,21 @@
+{
+  "repository": "bridgecrewio/checkov",
+  "api_version": "2022-11-28",
+  "mode": "metadata",
+  "max_pages": 6,
+  "bug_labels": [
+    "crash",
+    "bug"
+  ],
+  "help_labels": [
+    "contribution requested"
+  ],
+  "blocked_labels": [
+    "duplicate",
+    "stale"
+  ],
+  "weights": {
+    "bug_label": 5,
+    "help_label": 3
+  }
+}

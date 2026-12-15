@@ -1,10 +1,10 @@
 {
-  "repository": "pydantic/pydantic",
+  "repository": "qdrant/qdrant",
   "api_version": "2022-11-28",
   "mode": "metadata",
-  "max_pages": 13,
+  "max_pages": 6,
   "bug_labels": [
-    "bug v2"
+    "bug"
   ],
   "help_labels": [
     "help wanted",
