@@ -1,8 +1,8 @@
 {
-  "repository": "opentofu/opentofu",
+  "repository": "langchain-ai/langchain",
   "api_version": "2022-11-28",
   "mode": "metadata",
-  "max_pages": 13,
+  "max_pages": 4,
   "bug_labels": [
     "bug"
   ],
@@ -11,8 +11,9 @@
     "good first issue"
   ],
   "blocked_labels": [
-    "blocked",
-    "rfc-blocked"
+    "duplicate",
+    "wontfix",
+    "invalid"
   ],
   "weights": {
     "bug_label": 5,
