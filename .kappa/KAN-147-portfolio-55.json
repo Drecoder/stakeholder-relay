@@ -1,0 +1,210 @@
+{
+  "schema_version": "kappa_learning.v1",
+  "agent": "builder",
+  "work": {
+    "problem": "Expand the OSS Lab Relay acquisition portfolio to 55 stakeholders: add 39 metadata configurations (generative AI and defensive security layers) and remove the retired OpenTofu and Pydantic configurations.",
+    "ticket": "KAN-147",
+    "repository": "Drecoder/stakeholder-relay"
+  },
+  "kappa": {
+    "status": "consulted",
+    "register_sha256": "8d4053a7e0fab0175389057d13bae9bbe909fd066de35ca23f118d6b44062122",
+    "journal_sha256": "be594be138b7b80eb1dbf85d4b80f4d2df12e17ee57255e00c24072d9219c22e"
+  },
+  "query": {
+    "component": "playbook",
+    "rule_ids": [
+      "AGENTS.md#Agent Rules"
+    ],
+    "fingerprints": [
+      "stakeholder-onboarding"
+    ]
+  },
+  "result": "matches",
+  "classification": "related",
+  "findings": [
+    {
+      "id": "F-0014",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No journal change; the source journal stays append-only.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0019",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No attribution metric change.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0022",
+      "relation": "related",
+      "applies": true,
+      "reason": "Work items are KAN-147 (the Fibonacci rollout, extended 21 -> 34 -> 55) and one OL Epic per new stakeholder, created only after a duplicate search of OL.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0029",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No Builder spec or price contract change.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0030",
+      "relation": "related",
+      "applies": true,
+      "reason": "Keep CAPA closure criteria intact; no CAPA item is opened or closed by onboarding.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0035",
+      "relation": "related",
+      "applies": true,
+      "reason": "Local test runs are claims; independent exact-head CI on each PR is the verification.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0037",
+      "relation": "related",
+      "applies": true,
+      "reason": "Every upstream policy source is cited at the exact default-branch commit read on 2026-12-15.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0046",
+      "relation": "related",
+      "applies": true,
+      "reason": "Commits are authored as Claude <noreply@anthropic.com>; the push uses the session credential that resolves to the owner account. Systemic correction belongs to KAN-169 and KAN-56; not duplicated here.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0047",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No autonomy-level promotion.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0060",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No governance baseline or guardrail change.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0096",
+      "relation": "related",
+      "applies": true,
+      "reason": "Commit author is the clone's configured agent identity, never copied from an owner merge commit.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0099",
+      "relation": "related",
+      "applies": true,
+      "reason": "Each change cites KAN-147 and the OL Epics so no change is untracked.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0124",
+      "relation": "related",
+      "applies": true,
+      "reason": "stakeholder-relay has no App PR route; its PR is opened through the session integration under the owner account, as with Relay #14 and #15. Not corrected here.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0129",
+      "relation": "related",
+      "applies": true,
+      "reason": "Reuse the canonical EEP skills at the QA pin; no skill copy is created or edited.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0143",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No CI metric change.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0152",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No Genesis acceptance tests touched.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0184",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No store or restore procedure touched.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0186",
+      "relation": "related",
+      "applies": true,
+      "reason": "GitHub is the authoritative copy of the evidence; the project files mirror is secondary.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0202",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No AWS control change.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0203",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No AWS budget control change.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0205",
+      "relation": "not_applicable",
+      "applies": false,
+      "reason": "No evaluation budget involved.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0206",
+      "relation": "related",
+      "applies": true,
+      "reason": "Registry rows and extensions carry their content, not pointers.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0207",
+      "relation": "related",
+      "applies": true,
+      "reason": "OL Epic keys are cited only after Jira assigned them.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0208",
+      "relation": "related",
+      "applies": true,
+      "reason": "Push identity is still the owner credential; this change adds no push path and leaves the KAN-169 contract work untouched.",
+      "reuses_correction": false
+    },
+    {
+      "id": "F-0209",
+      "relation": "related",
+      "applies": true,
+      "reason": "No auto-merge path is used; both PRs stay open for the Owner merge.",
+      "reuses_correction": false
+    }
+  ],
+  "lessons": [
+    "Portfolio changes retire a stakeholder only for a structural barrier (upstream prohibition, closed contributions, unsupported source or a persistent authorization hold), never for maintainer silence.",
+    "Every new stakeholder is checked at an exact upstream commit for license, AI policy and contribution gates before its Relay configuration is added."
+  ],
+  "uncertainty": [
+    "Kappa was read from EEP main 03af0fd using the builder journal; the session agent is Claude, not the Builder.",
+    "Upstream policies can change after the cited commit; each extension records the revision read."
+  ]
+}
