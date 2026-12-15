@@ -2,18 +2,18 @@
   "repository": "modelcontextprotocol/go-sdk",
   "api_version": "2022-11-28",
   "mode": "metadata",
-  "max_pages": 4,
+  "max_pages": 6,
   "bug_labels": [
     "bug"
   ],
   "help_labels": [
     "help wanted",
-    "good first issue"
+    "ready for work"
   ],
   "blocked_labels": [
     "duplicate",
-    "wontfix",
-    "invalid"
+    "blocked",
+    "needs decision"
   ],
   "weights": {
     "bug_label": 5,

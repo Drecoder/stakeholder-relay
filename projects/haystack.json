@@ -2,18 +2,19 @@
   "repository": "deepset-ai/haystack",
   "api_version": "2022-11-28",
   "mode": "metadata",
-  "max_pages": 4,
+  "max_pages": 6,
   "bug_labels": [
+    "type:bug",
     "bug"
   ],
   "help_labels": [
-    "help wanted",
+    "contributions wanted!",
     "good first issue"
   ],
   "blocked_labels": [
     "duplicate",
     "wontfix",
-    "invalid"
+    "handled internally"
   ],
   "weights": {
     "bug_label": 5,

@@ -2,7 +2,7 @@
   "repository": "CycloneDX/cyclonedx-python",
   "api_version": "2022-11-28",
   "mode": "metadata",
-  "max_pages": 4,
+  "max_pages": 6,
   "bug_labels": [
     "bug"
   ],
@@ -13,7 +13,7 @@
   "blocked_labels": [
     "duplicate",
     "wontfix",
-    "invalid"
+    "breaking change"
   ],
   "weights": {
     "bug_label": 5,

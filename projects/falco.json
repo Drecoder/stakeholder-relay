@@ -2,18 +2,17 @@
   "repository": "falcosecurity/falco",
   "api_version": "2022-11-28",
   "mode": "metadata",
-  "max_pages": 4,
+  "max_pages": 6,
   "bug_labels": [
-    "bug"
+    "kind/bug"
   ],
   "help_labels": [
     "help wanted",
     "good first issue"
   ],
   "blocked_labels": [
-    "duplicate",
-    "wontfix",
-    "invalid"
+    "lifecycle/rotten",
+    "lifecycle/stale"
   ],
   "weights": {
     "bug_label": 5,
